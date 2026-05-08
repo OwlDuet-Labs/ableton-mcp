@@ -1,0 +1,29 @@
+[project]
+name = "ableton-mcp"
+version = "0.1.0"
+description = "OwlDuet companion daemon: Streamable-HTTP MCP front for AbletonOSC (UDP)"
+authors = [{ name = "OwlDuet Team" }]
+requires-python = ">=3.10"
+readme = "README.md"
+
+dependencies = [
+    "mcp>=1.0.0",
+    "click>=8.1.0",
+    "python-osc>=1.8.0",
+    "uvicorn>=0.23.0",
+    "starlette>=0.31.0",
+    "anyio>=4.0.0",
+]
+
+[project.scripts]
+ableton-mcp = "ableton_mcp.cli:cli"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4.0", "ruff>=0.1.0"]
+
+[build-system]
+requires = ["setuptools>=68.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
