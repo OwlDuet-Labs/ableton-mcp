@@ -58,6 +58,25 @@ def _jsonrpc_ok(req_id: Any, result: Any) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
 
 
+def _wrap_tool_result(payload: dict[str, Any]) -> dict[str, Any]:
+    """Wrap a tool's payload in MCP standard tools/call result envelope.
+
+    MCP clients (incl. OwluA's McpUtils.extractResult) expect:
+        result.structuredContent: <typed payload>
+        result.content[0].(type=text, text=<json-encoded payload>)
+        result.isError: bool
+
+    Without this wrapping the client treats the response as schema-less and
+    falls back to a stub (which is what was making song_get_num_tracks read
+    as 0 from inside Lua).
+    """
+    return {
+        "content": [{"type": "text", "text": json.dumps(payload)}],
+        "structuredContent": payload,
+        "isError": False,
+    }
+
+
 def _jsonrpc_err(req_id: Any, code: int, message: str, data: Any = None) -> dict[str, Any]:
     err: dict[str, Any] = {"code": code, "message": message}
     if data is not None:
@@ -116,7 +135,7 @@ class AbletonMcpServer:
             )
 
         if self.mock:
-            return _jsonrpc_ok(req_id, _mock_reply(tool, args))
+            return _jsonrpc_ok(req_id, _wrap_tool_result(_mock_reply(tool, args)))
 
         # Real OSC path.
         if self._bridge is None:
@@ -125,8 +144,15 @@ class AbletonMcpServer:
             )
         try:
             osc_args = _osc_args_from_inputs(tool, args)
+            # Tools with no output_keys (setters, actions like start_playing)
+            # don't get an OSC reply from AbletonOSC — fire-and-forget.
+            # Otherwise the request would always time out at request_timeout_s
+            # even though the side-effect lands successfully.
+            if not tool.get("output_keys"):
+                self._bridge.send_oneway(tool["osc_address"], osc_args)
+                return _jsonrpc_ok(req_id, _wrap_tool_result({"status": "ok"}))
             reply_args = self._bridge.send(tool["osc_address"], osc_args)
-            return _jsonrpc_ok(req_id, _decode_reply(tool, reply_args))
+            return _jsonrpc_ok(req_id, _wrap_tool_result(_decode_reply(tool, reply_args)))
         except LiveNotReachable as e:
             return _jsonrpc_err(req_id, ERR_LIVE_NOT_REACHABLE, str(e))
         except UnknownOscAddress as e:
@@ -183,6 +209,8 @@ def _mock_reply(tool: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         return {"status": "ok", "loaded": True}
     if name == "browser_load_to_slot":
         return {"status": "ok", "loaded": True}
+    if name == "song_get_num_tracks":
+        return {"status": "ok", "num_tracks": 8}
     return {"status": "ok"}
 
 

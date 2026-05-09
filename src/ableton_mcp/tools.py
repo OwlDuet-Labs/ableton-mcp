@@ -57,6 +57,38 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}},
         "output_keys": [],
     },
+    {
+        "name": "song_create_audio_track",
+        "description": "Append a new audio track at the end of the track list.",
+        "osc_address": "/live/song/create_audio_track",
+        "inputSchema": {"type": "object", "properties": {}},
+        "output_keys": [],
+    },
+    {
+        "name": "song_create_midi_track",
+        "description": "Append a new MIDI track at the end of the track list.",
+        "osc_address": "/live/song/create_midi_track",
+        "inputSchema": {"type": "object", "properties": {}},
+        "output_keys": [],
+    },
+    {
+        "name": "song_get_num_tracks",
+        "description": "Return the current total number of tracks in the song.",
+        "osc_address": "/live/song/get/num_tracks",
+        "inputSchema": {"type": "object", "properties": {}},
+        "output_keys": ["num_tracks"],
+    },
+    {
+        "name": "song_delete_track",
+        "description": "Delete the track at the given index.",
+        "osc_address": "/live/song/delete_track",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"track_index": {"type": "integer", "minimum": 0}},
+            "required": ["track_index"],
+        },
+        "output_keys": [],
+    },
     # ── tracks ──────────────────────────────────────────────────────────
     {
         "name": "track_get_armed_tracks",
@@ -87,6 +119,20 @@ TOOLS: list[dict[str, Any]] = [
                 "arm": {"type": "boolean"},
             },
             "required": ["track_index", "arm"],
+        },
+        "output_keys": [],
+    },
+    {
+        "name": "track_set_name",
+        "description": "Set the display name of the track at the given index.",
+        "osc_address": "/live/track/set/name",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "track_index": {"type": "integer", "minimum": 0},
+                "name": {"type": "string", "minLength": 1},
+            },
+            "required": ["track_index", "name"],
         },
         "output_keys": [],
     },
@@ -128,11 +174,15 @@ TOOLS: list[dict[str, Any]] = [
         "osc_address": "/live/browser/load_instrument",
         "inputSchema": {
             "type": "object",
+            # NB: AbletonOSC PR #194 expects positional args in (name, track_index)
+            # order — see vendor/AbletonOSC/abletonosc/browser.py:225. The
+            # schema's property order MUST match because _osc_args_from_inputs
+            # walks `properties` in order to build the OSC arg tuple.
             "properties": {
-                "track_index": {"type": "integer", "minimum": 0},
                 "name": {"type": "string", "minLength": 1},
+                "track_index": {"type": "integer", "minimum": 0},
             },
-            "required": ["track_index", "name"],
+            "required": ["name", "track_index"],
         },
         "output_keys": ["loaded"],
     },
@@ -143,10 +193,10 @@ TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "track_index": {"type": "integer", "minimum": 0},
                 "name": {"type": "string", "minLength": 1},
+                "track_index": {"type": "integer", "minimum": 0},
             },
-            "required": ["track_index", "name"],
+            "required": ["name", "track_index"],
         },
         "output_keys": ["loaded"],
     },
@@ -156,12 +206,15 @@ TOOLS: list[dict[str, Any]] = [
         "osc_address": "/live/browser/load_to_slot",
         "inputSchema": {
             "type": "object",
+            # PR #194 signature: (category, name, track_index, slot_index)
+            # — vendor/AbletonOSC/abletonosc/browser.py load_to_slot.
             "properties": {
-                "track_index": {"type": "integer", "minimum": 0},
-                "slot": {"type": "integer", "minimum": 0},
+                "category": {"type": "string", "minLength": 1},
                 "name": {"type": "string", "minLength": 1},
+                "track_index": {"type": "integer", "minimum": 0},
+                "slot_index": {"type": "integer", "minimum": 0},
             },
-            "required": ["track_index", "slot", "name"],
+            "required": ["category", "name", "track_index", "slot_index"],
         },
         "output_keys": ["loaded"],
     },

@@ -158,3 +158,20 @@ class OscBridge:
                 # Fall through to a generic OscError.
                 raise OscError(msg)
             return args_seen
+
+    def send_oneway(self, address: str, args: list[Any]) -> None:
+        """Send an OSC message without awaiting a reply.
+
+        AbletonOSC's setter / action endpoints (e.g. ``/live/song/set/tempo``,
+        ``/live/song/start_playing``) do not emit an acknowledgment — they
+        apply the change and stay silent. Calling :meth:`send` on those
+        addresses always times out even when the side-effect lands. Use this
+        method for tools whose ``output_keys`` is empty.
+        """
+        if not self._started:
+            raise LiveNotReachable("OscBridge not started")
+        try:
+            assert self._client is not None
+            self._client.send_message(address, args)
+        except OSError as e:
+            raise LiveNotReachable(str(e)) from e
